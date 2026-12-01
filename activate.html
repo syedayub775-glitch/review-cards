@@ -1,0 +1,74 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#070d1c">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"><title>Card setup</title></head>
+<body><div class="wrap">
+
+<!-- PIN GATE -->
+<div class="panel" id="gate"><h2>Card Authorization Gate</h2>
+  <p class="mu sm">Enter the reseller secret PIN to set up this card.</p>
+  <label for="pin">Reseller PIN</label>
+  <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
+  <p class="err" id="gerr"></p><button class="btn main" id="go" style="margin-top:8px">Unlock</button></div>
+
+<!-- CONFIGURATION PANEL -->
+<div id="panel" class="hide">
+  <div class="panel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Card #<span id="num"></span></h2><span class="chip" id="status"></span></div>
+    <label for="cid">Card number</label><input id="cid" type="number" min="1">
+    <label>Live shareable link</label>
+    <div class="row"><input id="url" readonly><button class="btn sm" id="copy">Copy Link</button></div></div>
+
+  <div class="panel"><h2>Business details</h2>
+    <label for="name">Business Name *</label><input id="name" placeholder="SJI Drone Store">
+    <label for="city">City / Area Location</label><input id="city" placeholder="Hyderabad, Kukatpally">
+    <label for="cat">Business Category</label>
+    <select id="cat"><option>Salon</option><option>Restaurant/Cafe</option><option>Retail Store</option><option>Clinic</option><option>Fitness</option><option>Other</option></select>
+    <label for="gurl">Google Maps URL or Review Link</label><input id="gurl" inputmode="url" placeholder="https://g.page/r/...">
+    <label for="wa">WhatsApp Number (with country code)</label><input id="wa" inputmode="tel" placeholder="919876543210">
+    <label for="ig">Instagram Profile Link</label><input id="ig" placeholder="https://instagram.com/yourshop or @yourshop">
+    <p class="err" id="err"></p>
+    <div class="btns" style="margin-top:12px"><button class="btn main" id="save">Save / Register Card</button>
+      <button class="btn danger" id="wipe">Wipe / Reset Card to Available</button>
+      <a class="btn" id="view" href="#">View customer page</a></div></div>
+</div>
+
+<script type="module">
+import { RESELLER_PIN, getCard, saveCard, resetCard, cardUrl, isUnlocked, unlock, toast } from "./firebase-config.js";
+const $ = s => document.getElementById(s);
+let id = new URLSearchParams(location.search).get("id") || "";
+
+function open() { $("gate").classList.add("hide"); $("panel").classList.remove("hide"); load(); }
+$("go").onclick = () => { if ($("pin").value === RESELLER_PIN) { unlock(); open(); } else $("gerr").textContent = "Wrong PIN. Try again."; };
+$("pin").onkeydown = e => { if (e.key === "Enter") $("go").click(); };
+if (isUnlocked()) open();
+
+async function load() {
+  $("cid").value = id; $("num").textContent = id || "?";
+  if (!id) return;
+  $("url").value = cardUrl(id); $("view").href = cardUrl(id);
+  let c = null; try { c = await getCard(id); } catch (e) { $("err").textContent = "Can\u2019t reach Firebase. Check your keys and rules."; }
+  const on = c && c.status === "Active";
+  $("status").textContent = on ? "Active" : "Available"; $("status").className = "chip" + (on ? " on" : "");
+  $("name").value = on ? c.businessName : ""; $("city").value = on ? c.city : "";
+  $("cat").value = on && c.category ? c.category : "Salon"; $("gurl").value = on ? c.googleUrl : "";
+  $("wa").value = on ? c.whatsapp : ""; $("ig").value = on ? c.instagram : "";
+}
+$("cid").onchange = () => { id = $("cid").value; history.replaceState(null, "", "?id=" + id); load(); };
+$("copy").onclick = async () => { try { await navigator.clipboard.writeText($("url").value); } catch (e) { $("url").select(); document.execCommand("copy"); } toast("Link copied"); };
+
+$("save").onclick = async () => {
+  $("err").textContent = "";
+  if (!id) return $("err").textContent = "Enter a card number.";
+  if (!$("name").value.trim()) return $("err").textContent = "Business name is required.";
+  const wa = $("wa").value.replace(/\D/g, "");
+  if (wa && wa.length < 10) return $("err").textContent = "WhatsApp number looks too short.";
+  try {
+    await saveCard(id, { businessName: $("name").value, city: $("city").value, category: $("cat").value,
+      googleUrl: $("gurl").value, whatsapp: $("wa").value, instagram: $("ig").value });
+    toast("Card saved"); load();
+  } catch (e) { $("err").textContent = "Save failed. Check Firestore rules."; }
+};
+$("wipe").onclick = async () => {
+  if (!id || !confirm("Wipe card #" + id + "? All business data will be deleted.")) return;
+  try { await resetCard(id); toast("Card reset"); load(); } catch (e) { $("err").textContent = "Reset failed. Check Firestore rules."; }
+};
+</script></div></body></html>

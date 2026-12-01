@@ -1,0 +1,72 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#070d1c">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"><title>Super Admin</title></head>
+<body><div class="wrap">
+
+<div class="panel" id="gate"><h2>Super Admin</h2>
+  <label for="pw">Master password</label><input id="pw" type="password" autocomplete="off">
+  <p class="err" id="gerr"></p><button class="btn main" id="go" style="margin-top:8px">Log in</button></div>
+
+<div id="dash" class="hide">
+  <div class="stats"><div><b id="tot">0</b><span class="mu sm">Total</span></div><div><b id="act">0</b><span class="mu sm">Active</span></div><div><b id="avl">0</b><span class="mu sm">Available</span></div></div>
+
+  <div class="panel"><h2>Generate new cards</h2>
+    <div class="row"><div style="flex:1"><label for="from">From #</label><input id="from" type="number" min="1" value="1"></div>
+      <div style="flex:1"><label for="to">To #</label><input id="to" type="number" min="1" value="100"></div></div>
+    <p class="err" id="berr"></p><button class="btn main" id="gen" style="margin-top:8px">Generate cards</button>
+    <p class="mu sm" style="margin-top:8px">Existing cards are never overwritten.</p></div>
+
+  <div class="panel"><h2>All cards</h2>
+    <div class="row"><input id="q" placeholder="Search number or business"><select id="f" style="width:130px"><option value="">All</option><option>Active</option><option>Available</option></select></div>
+    <div id="list" style="margin-top:8px"></div></div>
+</div>
+
+<script type="module">
+import { ADMIN_PASSWORD, listCards, bulkCreate, resetCard, cardUrl, unlock, toast } from "./firebase-config.js";
+const $ = s => document.getElementById(s);
+let all = [];
+
+$("go").onclick = () => {
+  if ($("pw").value !== ADMIN_PASSWORD) return $("gerr").textContent = "Wrong password.";
+  sessionStorage.setItem("admin", "1"); unlock(); show();
+};
+$("pw").onkeydown = e => { if (e.key === "Enter") $("go").click(); };
+if (sessionStorage.getItem("admin") === "1") show();
+
+async function show() { $("gate").classList.add("hide"); $("dash").classList.remove("hide"); await refresh(); }
+async function refresh() {
+  try { all = await listCards(); } catch (e) { $("list").textContent = "Can\u2019t reach Firebase. Check your keys and rules."; return; }
+  const a = all.filter(c => c.status === "Active").length;
+  $("tot").textContent = all.length; $("act").textContent = a; $("avl").textContent = all.length - a;
+  render();
+}
+function btn(text, cls, fn) { const b = document.createElement("button"); b.className = "btn sm " + cls; b.textContent = text; b.onclick = fn; return b; }
+function render() {
+  const q = $("q").value.trim().toLowerCase(), f = $("f").value, box = $("list"); box.innerHTML = "";
+  const rows = all.filter(c => (!f || c.status === f) && (!q || String(c.id).includes(q) || (c.businessName || "").toLowerCase().includes(q)));
+  if (!rows.length) { box.innerHTML = '<p class="mu sm" style="padding:12px 0">No cards yet. Generate some above.</p>'; return; }
+  rows.forEach(c => {
+    const on = c.status === "Active", it = document.createElement("div"); it.className = "item";
+    const t = document.createElement("div");
+    t.innerHTML = '<p><b></b></p><span class="chip' + (on ? ' on' : '') + '">' + c.status + '</span>';
+    t.querySelector("b").textContent = "#" + c.id + (on ? " " + c.businessName : "");
+    const acts = document.createElement("div"); acts.className = "acts";
+    acts.append(btn("Edit", "", () => location.href = "activate.html?id=" + c.id));
+    acts.append(btn("Open", "", () => window.open(cardUrl(c.id), "_blank")));
+    if (on) acts.append(btn("Reset", "danger", async () => {
+      if (!confirm("Reset card #" + c.id + " to Available?")) return;
+      await resetCard(c.id); toast("Card reset"); refresh(); }));
+    it.append(t, acts); box.append(it);
+  });
+}
+$("q").oninput = render; $("f").onchange = render;
+$("gen").onclick = async () => {
+  const a = parseInt($("from").value), b = parseInt($("to").value); $("berr").textContent = "";
+  if (!(a >= 1) || !(b >= a)) return $("berr").textContent = "Enter a valid range, e.g. 1 to 100.";
+  if (b - a > 1999) return $("berr").textContent = "Max 2000 cards at a time.";
+  $("gen").disabled = true;
+  try { const n = await bulkCreate(a, b); toast(n + " new cards created"); await refresh(); }
+  catch (e) { $("berr").textContent = "Failed. Check Firestore rules."; }
+  $("gen").disabled = false;
+};
+</script></div></body></html>

@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#070d1c">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"><title>Review us</title></head>
+<body><div class="wrap"><div class="card" id="app"><p class="mu center" style="padding-top:30px">Loading…</p></div></div>
+<script type="module">
+import { getCard, waUrl, igUrl, httpUrl } from "./firebase-config.js";
+const id = new URLSearchParams(location.search).get("id");
+const app = document.getElementById("app");
+const WAVE = '<svg class="wave" viewBox="0 0 400 70" preserveAspectRatio="none"><path d="M0 0H400V38C330 70 270 8 200 34S70 66 0 36Z" fill="#4da3ff"/><path d="M0 0H400V22C320 52 260 0 190 20S60 48 0 20Z" fill="#1d6fd6" opacity=".7"/></svg>';
+
+// Triple-tap on the heading within 1 second -> secret activation gate
+function secretGate(el) {
+  let taps = [];
+  el.addEventListener("click", () => {
+    const now = Date.now();
+    taps = taps.filter(t => now - t < 1000); taps.push(now);
+    if (taps.length >= 3) location.href = "activate.html?id=" + encodeURIComponent(id);
+  });
+}
+const btn = (cls, text, href) => { const a = document.createElement("a");
+  a.className = "btn " + cls; a.textContent = text; a.href = href; a.target = "_blank"; a.rel = "noopener"; return a; };
+
+async function init() {
+  if (!id) { app.innerHTML = WAVE + '<h2>No card number</h2><p class="mu">Open a link like card.html?id=56</p>'; return; }
+  let c; try { c = await getCard(id); }
+  catch (e) { app.innerHTML = WAVE + '<h2>Can\u2019t load this card</h2><p class="mu">Check your Firebase keys and Firestore rules.</p>'; return; }
+  app.innerHTML = WAVE;
+  const h = document.createElement("h1"); app.append(h); secretGate(h);
+
+  if (!c || c.status !== "Active") {                 // Unregistered / Available card
+    h.textContent = "Card #" + id;
+    app.insertAdjacentHTML("beforeend", '<p class="mu" style="margin-top:6px">This card is available and not set up yet.</p><div class="btns"><a class="btn main" href="activate.html?id=' + encodeURIComponent(id) + '">Activate this card</a></div>');
+    return;
+  }
+  document.title = c.businessName;
+  h.textContent = c.businessName;                    // Active card profile
+  const loc = document.createElement("p"); loc.className = "mu"; loc.style.marginTop = "6px";
+  loc.textContent = [c.city, c.category].filter(Boolean).join(" \u2022 "); app.append(loc);
+  const box = document.createElement("div"); box.className = "btns"; app.append(box);
+  if (c.googleUrl)  box.append(btn("main", "\u2B50 Leave a Google Review", httpUrl(c.googleUrl)));
+  if (c.whatsapp)   box.append(btn("", "\uD83D\uDCAC Connect on WhatsApp", waUrl(c.whatsapp)));
+  if (c.instagram)  box.append(btn("", "\uD83D\uDCF7 Follow on Instagram", igUrl(c.instagram)));
+}
+init();
+</script></body></html>
