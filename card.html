@@ -20,7 +20,10 @@ function secretGate(el) {
   el.addEventListener("click", () => {
     const now = Date.now();
     taps = taps.filter(t => now - t < 1000); taps.push(now);
-    if (taps.length >= 3) location.href = "activate.html?id=" + encodeURIComponent(id);
+    if (taps.length >= 3) {
+      sessionStorage.removeItem("unlocked");   // always ask for the PIN after a triple-tap
+      location.href = "activate.html?id=" + encodeURIComponent(id);
+    }
   });
 }
 const btn = (cls, text, href) => { const a = document.createElement("a");
