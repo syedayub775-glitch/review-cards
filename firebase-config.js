@@ -17,7 +17,7 @@ export const firebaseConfig = {
 };
 
 // 2) EASY-TO-CHANGE SETTINGS
-export const RESELLER_PIN   = "1234";        // PIN used to open the card setup panel
+export const RESELLER_PIN   = "11223344556677";        // PIN used to open the card setup panel
 export const ADMIN_PASSWORD = "admin@123";   // Master password for admin.html
 export const DEFAULT_COUNTRY_CODE = "91";    // Added when a WhatsApp number has only 10 digits
 export const PUBLIC_BASE_URL = "";           // e.g. "https://yourname.github.io/review-cards/" (blank = auto-detect)
