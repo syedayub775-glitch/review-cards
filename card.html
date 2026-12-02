@@ -4,8 +4,10 @@
 .ideas{margin-top:-2px}
 .idea{display:block;width:100%;text-align:left;padding:12px 14px;margin-top:8px;border-radius:12px;border:1px solid var(--ln);background:var(--bg);color:var(--tx);font:inherit;font-size:.9rem;cursor:pointer}
 .more{margin-top:10px;background:none;border:0;color:var(--ac);font:inherit;font-weight:600;cursor:pointer}
+.pay{margin-top:26px;text-align:center}.apps{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 14px}.apps .btn{margin:0;padding:14px 8px;font-size:.95rem}.apps .wide{grid-column:1/-1;font-size:1rem}.qr{display:inline-block;background:#fff;padding:12px;border-radius:14px;margin:8px 0}
 </style></head>
 <body><div class="wrap"><div class="card" id="app"><p class="mu center" style="padding-top:30px">Loading…</p></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script type="module">
 import { getCard, waUrl, igUrl, httpUrl, toast } from "./firebase-config.js";
 const id = new URLSearchParams(location.search).get("id");
@@ -67,6 +69,35 @@ function ideasBox(c) {
   more.onclick = show; show(); wrap.append(t, list, more); return wrap;
 }
 
+// ---- UPI payment QR (made automatically from the UPI ID saved in the setup panel) ----
+function payBox(c) {
+  const w = document.createElement("div"); w.className = "pay";
+  const t = document.createElement("p"); t.className = "mu sm"; t.textContent = "Pay";
+  const q = document.createElement("div"); q.className = "qr";
+  try {
+    new QRCode(q, { text: "upi://pay?pa=" + encodeURIComponent(c.upi) + "&pn=" + encodeURIComponent(c.businessName) + "&cu=INR",
+      width: 176, height: 176, colorDark: "#000000", colorLight: "#ffffff" });
+  } catch (e) { q.textContent = "QR could not load"; }
+  const id = document.createElement("p"); id.className = "mu sm"; id.textContent = c.upi;
+  // Pay-with-app buttons (open on the customer's own phone; the app must be installed).
+  // To add another app, add one line to APPS below: [button text, link start].
+  const qs = "pa=" + encodeURIComponent(c.upi) + "&pn=" + encodeURIComponent(c.businessName) + "&cu=INR";
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const APPS = [
+    ["PhonePe", "phonepe://pay?"],
+    ["Google Pay", (ios ? "gpay://upi/pay?" : "tez://upi/pay?")],
+    ["Paytm", "paytmmp://pay?"],
+    ["BHIM", "upi://pay?"]
+  ];
+  const apps = document.createElement("div"); apps.className = "apps";
+  APPS.forEach(([name, start]) => {
+    const a = document.createElement("a"); a.className = "btn"; a.href = start + qs; a.textContent = name; apps.append(a);
+  });
+  const other = document.createElement("a"); other.className = "btn main wide"; other.href = "upi://pay?" + qs;
+  other.textContent = "Other UPI apps"; apps.append(other);
+  w.append(t, apps, q, id); return w;
+}
+
 async function init() {
   if (!id) { app.innerHTML = WAVE + '<h2>No card number</h2><p class="mu">Open a link like card.html?id=56</p>'; return; }
   let c; try { c = await getCard(id); }
@@ -87,6 +118,7 @@ async function init() {
   if (c.googleUrl)  { box.append(btn("main", "\u2B50 Leave a Google Review", httpUrl(c.googleUrl))); box.append(ideasBox(c)); }
   if (c.whatsapp)   box.append(btn("", "\uD83D\uDCAC Connect on WhatsApp", waUrl(c.whatsapp)));
   if (c.instagram)  box.append(btn("", "\uD83D\uDCF7 Follow on Instagram", igUrl(c.instagram)));
+  if (c.upi) app.append(payBox(c));
 }
 init();
 </script></body></html>
