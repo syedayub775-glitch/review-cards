@@ -1,9 +1,13 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#070d1c">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"><title>Review us</title></head>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"><title>Review us</title><style>
+.ideas{margin-top:-2px}
+.idea{display:block;width:100%;text-align:left;padding:12px 14px;margin-top:8px;border-radius:12px;border:1px solid var(--ln);background:var(--bg);color:var(--tx);font:inherit;font-size:.9rem;cursor:pointer}
+.more{margin-top:10px;background:none;border:0;color:var(--ac);font:inherit;font-weight:600;cursor:pointer}
+</style></head>
 <body><div class="wrap"><div class="card" id="app"><p class="mu center" style="padding-top:30px">Loading…</p></div></div>
 <script type="module">
-import { getCard, waUrl, igUrl, httpUrl } from "./firebase-config.js";
+import { getCard, waUrl, igUrl, httpUrl, toast } from "./firebase-config.js";
 const id = new URLSearchParams(location.search).get("id");
 const app = document.getElementById("app");
 const WAVE = '<svg class="wave" viewBox="0 0 400 70" preserveAspectRatio="none"><path d="M0 0H400V38C330 70 270 8 200 34S70 66 0 36Z" fill="#4da3ff"/><path d="M0 0H400V22C320 52 260 0 190 20S60 48 0 20Z" fill="#1d6fd6" opacity=".7"/></svg>';
@@ -19,6 +23,49 @@ function secretGate(el) {
 }
 const btn = (cls, text, href) => { const a = document.createElement("a");
   a.className = "btn " + cls; a.textContent = text; a.href = href; a.target = "_blank"; a.rel = "noopener"; return a; };
+
+// ---- Review suggestions: tap a line -> it is copied -> Google review page opens ----
+// To add or change lines, edit the text below. {n} = business name, {c} = city.
+const IDEAS = {
+  "Salon": ["Loved my haircut at {n}. The stylists are skilled and very polite.", "Clean salon, great service and a relaxing experience at {n}.", "{n} gave me exactly the look I wanted. Highly recommend!"],
+  "Restaurant/Cafe": ["Delicious food and quick service at {n}. Loved the ambience!", "Tasty food, friendly staff and great value at {n}.", "Must visit in {c}! The food at {n} is amazing."],
+  "Retail Store": ["Great collection and genuine products at {n}. Helpful staff!", "Found exactly what I needed at {n}. Fair prices and good service.", "Trustworthy shop with great customer support. Thank you, {n}!"],
+  "Clinic": ["Very caring doctor and supportive staff at {n}. Clean and well organised.", "Quick appointment and clear explanation at {n}. Highly recommended.", "Professional and friendly team at {n}. Felt comfortable throughout."],
+  "Fitness": ["Great trainers and a motivating atmosphere at {n}.", "Clean gym, good equipment and supportive coaches at {n}.", "Joined {n} and loved it. Best fitness place in {c}!"]
+};
+const COMMON = [
+  "Great service and friendly staff at {n}. Highly recommended!",
+  "Had a wonderful experience at {n}. Will definitely visit again.",
+  "{n} is professional and the team is very helpful. Five stars!",
+  "Excellent quality and fair prices. Thank you, {n}!",
+  "Really happy with {n}. Great experience from start to finish.",
+  "Best in {c}! {n} never disappoints."
+];
+function copyAndGo(text, url) {
+  try { navigator.clipboard.writeText(text); } catch (e) {}
+  const ta = document.createElement("textarea"); ta.value = text; document.body.append(ta); ta.select();
+  try { document.execCommand("copy"); } catch (e) {} ta.remove();
+  toast("Copied! Paste it in the review box");
+  window.open(httpUrl(url), "_blank");
+}
+function ideasBox(c) {
+  const city = (c.city || "").split(",")[0].trim();
+  const pool = [...(IDEAS[c.category] || []), ...COMMON].filter(t => city || !t.includes("{c}"))
+    .map(t => t.replace(/\{n\}/g, c.businessName).replace(/\{c\}/g, city));
+  const wrap = document.createElement("div"); wrap.className = "ideas";
+  const t = document.createElement("p"); t.className = "mu sm";
+  t.textContent = "\u270D\uFE0F Not sure what to write? Tap a line to copy it and open the review page.";
+  const list = document.createElement("div");
+  const more = document.createElement("button"); more.className = "more"; more.textContent = "\uD83D\uDD04 More ideas";
+  function show() {
+    list.innerHTML = "";
+    [...pool].sort(() => Math.random() - 0.5).slice(0, 3).forEach(sg => {
+      const b = document.createElement("button"); b.className = "idea"; b.textContent = sg;
+      b.onclick = () => copyAndGo(sg, c.googleUrl); list.append(b);
+    });
+  }
+  more.onclick = show; show(); wrap.append(t, list, more); return wrap;
+}
 
 async function init() {
   if (!id) { app.innerHTML = WAVE + '<h2>No card number</h2><p class="mu">Open a link like card.html?id=56</p>'; return; }
@@ -37,7 +84,7 @@ async function init() {
   const loc = document.createElement("p"); loc.className = "mu"; loc.style.marginTop = "6px";
   loc.textContent = [c.city, c.category].filter(Boolean).join(" \u2022 "); app.append(loc);
   const box = document.createElement("div"); box.className = "btns"; app.append(box);
-  if (c.googleUrl)  box.append(btn("main", "\u2B50 Leave a Google Review", httpUrl(c.googleUrl)));
+  if (c.googleUrl)  { box.append(btn("main", "\u2B50 Leave a Google Review", httpUrl(c.googleUrl))); box.append(ideasBox(c)); }
   if (c.whatsapp)   box.append(btn("", "\uD83D\uDCAC Connect on WhatsApp", waUrl(c.whatsapp)));
   if (c.instagram)  box.append(btn("", "\uD83D\uDCF7 Follow on Instagram", igUrl(c.instagram)));
 }
