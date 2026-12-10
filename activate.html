@@ -26,6 +26,7 @@
     <label for="wa">WhatsApp Number (with country code)</label><input id="wa" inputmode="tel" placeholder="919876543210">
     <label for="ig">Instagram Profile Link</label><input id="ig" placeholder="https://instagram.com/yourshop or @yourshop">
     <label for="upi">UPI ID (shows a payment QR on the card page)</label><input id="upi" placeholder="9876543210@ybl">
+    <label for="web">Shop website link (optional)</label><input id="web" inputmode="url" placeholder="https://www.myshop.com">
     <p class="err" id="err"></p>
     <div class="btns" style="margin-top:12px"><button class="btn main" id="save">Save / Register Card</button>
       <button class="btn danger" id="wipe">Wipe / Reset Card to Available</button>
@@ -52,7 +53,7 @@ async function load() {
   $("status").textContent = on ? "Active" : "Available"; $("status").className = "chip" + (on ? " on" : "");
   $("name").value = on ? c.businessName : ""; $("city").value = on ? c.city : "";
   $("cat").value = on && c.category ? c.category : "Salon"; $("gurl").value = on ? c.googleUrl : "";
-  $("wa").value = on ? c.whatsapp : ""; $("ig").value = on ? c.instagram : ""; $("upi").value = on ? (c.upi || "") : "";
+  $("wa").value = on ? c.whatsapp : ""; $("ig").value = on ? c.instagram : ""; $("upi").value = on ? (c.upi || "") : ""; $("web").value = on ? (c.website || "") : "";
 }
 $("cid").onchange = () => { id = $("cid").value; history.replaceState(null, "", "?id=" + id); load(); };
 $("copy").onclick = async () => { try { await navigator.clipboard.writeText($("url").value); } catch (e) { $("url").select(); document.execCommand("copy"); } toast("Link copied"); };
@@ -64,11 +65,13 @@ $("save").onclick = async () => {
   const wa = $("wa").value.replace(/\D/g, "");
   if (wa && wa.length < 10) return $("err").textContent = "WhatsApp number looks too short.";
   const upi = $("upi").value.trim();
+  const web = $("web").value.trim();
+  if (web && !/\./.test(web)) return $("err").textContent = "Website link looks wrong. Example: www.myshop.com";
   if (upi && !upi.includes("@")) return $("err").textContent = "UPI ID needs an @, like 9876543210@ybl.";
   try {
     await saveCard(id, { businessName: $("name").value, city: $("city").value, category: $("cat").value,
       googleUrl: $("gurl").value, whatsapp: $("wa").value, instagram: $("ig").value });
-    await updateDoc(doc(db, "cards", String(id)), { upi });   // UPI ID saved on the same card
+    await updateDoc(doc(db, "cards", String(id)), { upi, website: web });   // UPI ID saved on the same card
     toast("Card saved"); load();
   } catch (e) { $("err").textContent = "Save failed. Check Firestore rules."; }
 };

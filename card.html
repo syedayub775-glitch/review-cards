@@ -121,6 +121,7 @@ async function init() {
   if (c.googleUrl)  { box.append(btn("main", "\u2B50 Leave a Google Review", httpUrl(c.googleUrl))); box.append(ideasBox(c)); }
   if (c.whatsapp)   box.append(btn("", "\uD83D\uDCAC Connect on WhatsApp", waUrl(c.whatsapp)));
   if (c.instagram)  box.append(btn("", "\uD83D\uDCF7 Follow on Instagram", igUrl(c.instagram)));
+  if (c.website)    box.append(btn("", "\uD83C\uDF10 Visit our website", httpUrl(c.website)));
   if (c.upi) app.append(payBox(c));
 }
 init();
